@@ -105,6 +105,9 @@ def render(r):
     evidence = []
     if d.get("原判"):
         evidence.append("<p>需求原判　" + t(d["原判"]) + "</p>")
+        evidence.extend("<p>" + t(line) + "</p>" for line in d["组合判断"]["解读"])
+        if "经营试算" in d["组合判断"]:
+            evidence.append("<p>四案口径　" + t(d["组合判断"]["经营试算"]["口径"]) + "。不与竞争收益相加。</p>")
     if a.get("能力"):
         evidence.append(
             "<p>交付能力　"

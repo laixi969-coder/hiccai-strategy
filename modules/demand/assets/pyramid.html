@@ -112,7 +112,7 @@ $flat
 </table>
 <p class="hint">覆盖率以全部 $n $unit 为分母。行动率以该项未满足的对象为分母。横线表示未测或分母为零。</p>
 <details $pair_hidden><summary>查看需求组合的重叠数量（$unit）</summary>
-<table><thead><tr><th>需求组合</th><th>同时提出</th><th>至少提出一项</th></tr></thead><tbody>$pairs</tbody></table></details>
+<table><thead><tr><th>需求组合</th><th>同时提出</th><th>至少提出一项</th><th>超出独立参照<br>（百分点）</th></tr></thead><tbody>$pairs</tbody></table><p class="hint">独立参照取两项各自覆盖率的乘积。共同出现超过参照也不能证明少一项就不买。</p></details>
 </div>
 $evidence
 </section>

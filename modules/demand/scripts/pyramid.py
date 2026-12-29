@@ -94,7 +94,13 @@ def coverage(data, items, tiers):
     pairs = []
     for keys in combinations(items, 2):
         both, either = overlap(keys, counts, groups, n)
-        pairs.append({"需求": list(keys), "同时人数": both, "任一人数": either})
+        pair = {"需求": list(keys), "同时人数": both, "任一人数": either}
+        if groups is not None:
+            joint = Fraction(both[0], n)
+            independent = Fraction(counts[keys[0]] * counts[keys[1]], n*n)
+            pair.update({"同时率%": core.pct(joint), "独立参照%": core.pct(independent),
+                         "超出独立参照百分点": core.pct(joint-independent)})
+        pairs.append(pair)
 
     if "层级" in data and (not isinstance(tiers, list) or len(tiers) < 2):
         raise ValueError("层级至少两层，方向未知时请省略层级")
@@ -132,7 +138,7 @@ def analyze(data):
     if "样本量" in data:
         out.update(coverage(data, items, tiers))
     elif "层级检验" in data and not {"组合明细", "单项人数", "缺口"}.intersection(data):
-        out.update({"计算依据": "仅测层级，市场覆盖未测", "自下而上": tiers,
+        out.update({"计算依据": "四组对照，市场覆盖未测", "自下而上": tiers,
                     "未分层": [k for k in items if k not in study["自下而上"]]})
     else:
         raise ValueError("测覆盖须提供样本量和计数，只有层级检验时省略全部覆盖字段")
@@ -190,8 +196,16 @@ def evidence(study, unplaced):
     for pair in study["对照"]:
         label = " → ".join(pair["方向"]) or "不定向"
         html.append(f'<h3>A　{escape(pair["A"])}　 /　 B　{escape(pair["B"])}</h3>'
-                    f'<p>{pair["设计"]} · {pair["入围形态"]} · {escape(label)}　{pair["判断"]}</p>'
-                    '<table><thead><tr><th>版本</th><th>原组样本</th><th>入围率 %</th>'
+                    f'<p>{pair["设计"]} · {pair["入围形态"]} · {escape(label)}　{pair["判断"]}</p>')
+        findings = pair["组合判断"]
+        html.extend(f'<p>{escape(line)}</p>' for line in findings["解读"])
+        if "经营试算" in findings:
+            card = findings["经营试算"]
+            html.append(f'<p class="hint">{escape(card["口径"])}</p>'
+                        '<table><thead><tr><th>方案</th><th>净贡献（元）</th></tr></thead><tbody>')
+            html.extend(row(name, metric(v)) for name, v in card["四案净贡献元"].items())
+            html.append('</tbody></table>')
+        html.append('<table><thead><tr><th>版本</th><th>原组样本</th><th>入围率 %</th>'
                     '<th>选中率 %</th></tr></thead><tbody>')
         for name, group in pair["四组"].items():
             html.append(row(name, group["样本量"], metric(group.get("入围率%")), metric(group["选中率%"])))
@@ -243,13 +257,30 @@ def render(out):
         rate = s.get("缺口中行动率%")
         singles += row(name, s["人数"], f'{s["覆盖率%"]:.1f}%', s.get("未满足", "—"),
                        s.get("已行动", "—"), "—" if rate is None else f"{rate:.1f}%")
-    pairs = "".join(row(" + ".join(p["需求"]), span(p["同时人数"]), span(p["任一人数"]))
+    pairs = "".join(row(" + ".join(p["需求"]), span(p["同时人数"]), span(p["任一人数"]),
+                        f'{p["超出独立参照百分点"]:+.2f}' if "独立参照%" in p else "—")
                     for p in out.get("两项", []))
     if len(out.get("单项", {})) > 2:
         group = out["全部候选"]
-        pairs += row("全部候选", span(group["同时人数"]), span(group["任一人数"]))
+        pairs += row("全部候选", span(group["同时人数"]), span(group["任一人数"]), "—")
     advice = "".join(f'<div><h3>{k}</h3>{escape(v)}</div>' for k, v in out.get("建议", {}).items())
-    if advice:
+    trials = out.get("层级检验", {}).get("对照", [])
+    actions = []
+    for trial in trials:
+        info = trial["组合判断"]
+        block = info.get("暂停条件")
+        if block:
+            move = "暂缓按此组合投入。" + block["说明"] + block["验证"]
+        elif "经营试算" in info:
+            move = "在给定成本下组合领先。复核成本、可触达规模和对手反应后再决定是否小试。"
+        else:
+            continue
+        actions.append(f'<p><b>{escape(info["A"])} + {escape(info["B"])}</b>　{escape(move)}</p>')
+    if actions:
+        if advice:
+            advice = '<details><summary>原建议仅供复核，暂停条件优先</summary>' + advice + '</details>'
+        advice = "".join(actions) + advice
+    elif advice:
         advice = f'<div class="actions">{advice}</div>'
     else:
         advice = ('<p>产品取舍待定。现有材料未给出行动建议。</p>'

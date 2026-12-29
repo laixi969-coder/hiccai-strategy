@@ -8,6 +8,8 @@
 
 ```sh
 python3 -B scripts/strategy.py modules/demand/assets/pyramid-b2b.json --html > pyramid.html
+python3 -B scripts/strategy.py modules/demand/assets/pairs/pickup.json --html > pickup.html
+python3 -B scripts/strategy.py modules/demand/assets/pairs/invitation.json
 python3 -B scripts/strategy.py modules/advantage/assets/combination.json --html > advantage.html
 python3 -B scripts/strategy.py modules/competition/assets/warehouse.json --html > opportunity.html
 python3 -B scripts/strategy.py modules/expression/assets/print.json --html > copy.html
@@ -31,7 +33,7 @@ python3 -B scripts/strategy.py assets/print.json --html > strategy.html
 python3 -B scripts/strategy.py assets/tea.json --audit > audit.json
 ```
 
-`--through demand` 只核对共同记录中的目标需求与层级依据。需要完整金字塔时用单项需求输入。至优势为前两项，至竞争为前三项。若前面复用同批竞争选择表，仍会核对原始计数及设计。没有调用竞争决策时不做收益推算。核对优势时若共用表已标明同一行动无法兑现，仍提示暂停承诺。局部报告不可用来批准整项战略。若已知其他材料有失约，单独标明。
+`--through demand` 核对共同记录中的目标需求、层级依据与已提交的组合条件。需要完整金字塔时用单项需求输入。至优势为前两项，至竞争为前三项。若前面复用同批竞争选择表，仍会核对原始计数及设计。没有调用竞争决策时不推算竞争收益。需求对照中单列的组合经营仍独立核算。核对优势时若共用表已标明同一行动无法兑现，仍提示暂停承诺。局部报告不可用来批准整项战略。若已知其他材料有失约，单独标明。
 
 非连续问题逐项调用所需方法，再按同一选择核对。例如已有明确优势，只需找对手和做报价时，依次查[竞争指南](../modules/competition/guide.md)和[表达指南](../modules/expression/guide.md)，不为补表编造前两项证据。用户要哪几项就只交付那几项。
 

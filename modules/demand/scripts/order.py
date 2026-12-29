@@ -2,8 +2,10 @@
 import math
 
 if __package__:
+    from . import bundle
     from . import priority as core
 else:
+    import bundle
     import priority as core
 
 
@@ -15,7 +17,7 @@ EFFECTS = {"缺A加B": (2, 0), "有A加B": (3, 1), "缺B加A": (1, 0), "有B加A
 
 
 def validate(trial, items):
-    core.fields(trial, ["A", "B", "达标口径", "设计", "四组"], ["绕行检查", "核查记录"])
+    core.fields(trial, ["A", "B", "达标口径", "设计", "四组"], ["绕行检查", "核查记录", "组合门槛%", "组合经营"])
     a, b = (core.label(trial, k) for k in ("A", "B"))
     if a == b or a not in items or b not in items:
         raise ValueError("A 和 B 须为两项已列需求")
@@ -29,6 +31,10 @@ def validate(trial, items):
         raise ValueError("已查绕行时须给出核查记录")
     if "核查记录" in trial:
         core.label(trial, "核查记录")
+    if "组合门槛%" in trial and not 0 < core.number(trial["组合门槛%"], "组合门槛%") < 100:
+        raise ValueError("组合门槛须在 0 与 100 之间，不含端点")
+    if "组合经营" in trial and trial["设计"] != "随机":
+        raise ValueError("观察计数不能直接代入组合经营，请先取得可比随机对照或单独做情景推演")
     groups = trial["四组"]
     core.fields(groups, CELLS)
     measured = False
@@ -60,17 +66,124 @@ def report(values):
     return out
 
 
-def pattern_bounds(levels, rates):
-    # Marginal experiment arms do not identify anyone's four potential outcomes.
-    events = [v if level == "高" else (1-v[0], 1-v[2], 1-v[1])
-              for level, v in zip(levels, rates)]
-    def bounds(lower, upper):
-        return [core.pct(max(0, sum(e[lower] for e in events)-3)),
-                core.pct(min(e[upper] for e in events))]
-    return {"代入样本率%": bounds(0, 0), "含抽样误差%": bounds(1, 2)}
+def complement(rate):
+    return 1-rate[0], 1-rate[2], 1-rate[1]
 
 
-def decide(gate, effects, bypass, small, useful):
+def intersection(events):
+    # No assumption that adding a feature can only help.
+    def bounds(low, high):
+        return max(0, sum(e[low] for e in events) - (len(events)-1)), min(e[high] for e in events)
+    limits = bounds(1, 2)
+    return {"代入样本率%": [core.pct(v) for v in bounds(0, 0)],
+            "含抽样误差%": [core.pct(v) for v in limits]}, limits
+
+
+def joint(trial, choices, interaction):
+    info = {"A": trial["A"], "B": trial["B"], "选中交互百分点": report(interaction)}
+    if trial["设计"] == "观察":
+        return dict(info, 共同必要="观察资料无法识别", 选中互补="仅描述")
+    baseline, a, b, both = choices
+    deletion = [both, complement(a), complement(b)]
+    info["撤任一项即不选"] = intersection(deletion)[0]
+    info["仅组合才选"], (low, high) = intersection(deletion + [complement(baseline)])
+    threshold = trial.get("组合门槛%")
+    if threshold is None:
+        status = "下界为正，规模门槛未设" if low > 0 else "无法确认占比为正"
+    else:
+        info["组合门槛%"] = threshold
+        status = "达到门槛" if 100*low >= threshold else "低于门槛" if 100*high < threshold else "是否达标未定"
+    info["共同必要"] = status
+    info["选中互补"] = "支持" if interaction[1] > 0 else "负交互" if interaction[2] < 0 else "未定"
+    if "组合经营" in trial:
+        info["经营试算"] = bundle.price(trial["组合经营"], CELLS, choices)
+    return info
+
+
+def constraints(info):
+    reasons = []
+    failed = False
+    if "组合门槛%" in info and info["共同必要"] != "达到门槛":
+        failed = info["共同必要"] == "低于门槛"
+        reasons.append("仅组合才选的占比" + info["共同必要"] + "。")
+    card = info.get("经营试算")
+    if card and card["判断"] != "组合领先":
+        failed |= card["判断"] in ("组合落后", "组合无法严格领先", "组合未胜过暂缓", "四案可行性未通过")
+        reasons.append(card["判断"] + "。")
+    if reasons:
+        action = ("先核对可行替代、暂缓投入和固定报价。仅当组合净贡献和领先差额的下界都为正时再评。"
+                  if card and card["判断"] != "组合领先"
+                  else "复核单项仍选的记录。若仅凭四组比例无法判定，改做同人交叉验证。")
+        return {"状态": "未过" if failed else "缺证", "说明": "".join(reasons), "验证": action}
+
+
+def explain(info):
+    def band(bounds):
+        lo, hi = bounds["含抽样误差%"]
+        return f"{lo:.2f}% 至 {hi:.2f}%"
+
+    lines = []
+    if "仅组合才选" in info:
+        threshold = f'（事前门槛 {info["组合门槛%"]:g}%）' if "组合门槛%" in info else ""
+        lines.append(f'从组合撤任一项就不再选的人可能占全体 {band(info["撤任一项即不选"])}。'
+                     f'再排除两项都缺时仍选的人，只有两项齐备才选的占比为 {band(info["仅组合才选"])}。'
+                     f'{info["共同必要"]}{threshold}。这是潜在反应的界限，无法确定具体是谁。')
+    else:
+        lines.append("观察组只能描述差异，无法确定有多少人缺一不可。")
+    if "方向核验" in info:
+        labels = ("缺基础时加另一项可忽略", "基础单独有用", "固定基础后再加另一项能提高总体选中率")
+        tests = "，".join(f"{k}（{v}）" for k, v in zip(labels, info["方向核验"].values()))
+        lines.append(f'以{info["门槛项"]}为基础。{tests}。')
+    path = info.get("仅基础入围未选且组合选中")
+    if path:
+        caveat = "不能确认增选来自原先已入围的人。" if not path["含抽样误差%"][0] else ""
+        lines.append(f'假定选中必先入围。缺基础不入围、仅有基础时入围未选、两项都有才选的人'
+                     f'可能占 {band(path)}。{caveat}')
+    effect = info["选中交互百分点"]
+    interval = ""
+    if "范围" in effect:
+        lo, hi = effect["范围"]
+        interval = f" [{lo:+.2f}, {hi:+.2f}]"
+    finding = {"支持": "支持选中率互补", "负交互": "低于两项增量之和",
+               "未定": "尚不能确定选中率互补", "仅描述": "仅描述组间差别"}[info["选中互补"]]
+    lines.append(f'选中率的加法交互为 {effect["估计"]:+.2f}{interval} 个百分点。'
+                 f'{finding}。')
+    if "经营试算" in info:
+        card = info["经营试算"]
+        def cash(v):
+            lo, hi = v["范围"]
+            return f'{v["估计"]:+,.2f} [{lo:+,.2f}, {hi:+,.2f}] 元'
+        cap = card["组合固定投入上限元"]
+        note = "四案可行性未通过核验，金额仅供试算。"
+        if card["四案可行"] == "通过":
+            note = ("即使固定投入为零也未证实组合胜出。" if cap is None
+                    else f"要在保守估计下胜过其余三案和暂缓，组合固定投入最多 {cap:,.2f} 元。")
+        other = "、".join(card["点估计最佳替代"])
+        lines.append(f'按 {card["机会数"]:,} 次机会试算，组合净贡献 {cash(card["四案净贡献元"]["均达标"])}，'
+                     f'净贡献交互 {cash(card["净贡献交互元"])}。'
+                     f'按点估计，最佳替代为{other}。组合相对最佳替代的净差 {cash(card["组合相对最佳替代元"])}。{card["判断"]}。'
+                     '范围只计选中率的抽样误差。' + note)
+    else:
+        lines.append("未核算四案净贡献，暂不判断组合能否多赚钱。")
+    return lines
+
+
+def check_direction(first, effects, small, useful):
+    second = "B" if first == "A" else "A"
+    results = {}
+    for name, tolerance in ((f"缺{first}加{second}", True),
+                            (f"缺{second}加{first}", False),
+                            (f"有{first}加{second}", False)):
+        _, lo, hi = effects[name]
+        if tolerance:
+            ok, refuted = lo >= -small and hi <= small, hi < -small or lo > small
+        else:
+            ok, refuted = lo >= useful, hi < useful
+        results[name] = "支持" if ok else "反证" if refuted else "未定"
+    return results
+
+
+def decide(gate, checks, bypass):
     if gate == "仅观察":
         return [], "观察组只报告差异，先排除客群、价格和可得性差别。"
     if gate == "未测":
@@ -92,14 +205,11 @@ def decide(gate, effects, bypass, small, useful):
     if gate == "任选其一":
         return [], "两项单独都能达到高入围线，检查不同人群及替代路径。"
     first, second = ("A", "B") if gate == "A单项门槛" else ("B", "A")
-    before = effects[f"缺{first}加{second}"]
-    after = effects[f"有{first}加{second}"]
-    reverse = effects[f"缺{second}加{first}"]
-    if before[1] < -small or before[2] > small:
+    if checks[f"缺{first}加{second}"] != "支持":
         return [], f"缺{first}加{second}的差异尚不能限定在可忽略范围内，不能排除补偿或损害。"
-    if reverse[1] < useful:
+    if checks[f"缺{second}加{first}"] != "支持":
         return [], f"缺{second}时，{first}单独改善的选择增益下界未达到有用线。先区分入围与选中。"
-    if after[1] < useful:
+    if checks[f"有{first}加{second}"] != "支持":
         return [], f"{first}有入围门槛的证据，过线后加{second}的选择增益下界未达到有用线。"
     return [first, second], f"在本场景和预设容差内，先守住 {first}，再验证 {second} 的新增收益能否覆盖成本。"
 
@@ -134,11 +244,28 @@ def evaluate(trial, pair, thresholds, log_limit):
         gate = "仅观察"
     effects = {k: diff(choices[i], choices[j]) for k, (i, j) in EFFECTS.items()}
     effects["交互差"] = diff(effects["有A加B"], effects["缺A加B"])
-    direction, reason = decide(gate, effects, result["绕行检查"], small, useful)
+    findings = result["组合判断"] = joint(trial, choices, effects["交互差"])
+    checks = {}
+    if gate in ("A单项门槛", "B单项门槛"):
+        findings["门槛项"] = result[gate[0]]
+        checks = findings["方向核验"] = check_direction(gate[0], effects, small, useful)
+    if checks and result["绕行检查"] == "未发现":
+        # S=1,Y=0 in the gate-only arm is observed, since Y implies S.
+        i, j = (1, 2) if gate[0] == "A" else (2, 1)
+        p, lo, hi = diff(rates[i], choices[i])
+        events = [complement(rates[0]), complement(rates[j]), (p, max(0, lo), hi), choices[3]]
+        findings["仅基础入围未选且组合选中"] = intersection(events)[0]
+    direction, reason = decide(gate, checks, result["绕行检查"])
     result["入围形态"] = gate
     if tuple(levels) in GATES:
-        result["四格入围模式占比界限"] = pattern_bounds(levels, rates)
+        result["四格入围模式占比界限"] = intersection(
+            [v if level == "高" else complement(v) for level, v in zip(levels, rates)]
+        )[0]
     result["差异百分点"] = {k: report(v) for k, v in effects.items()}
+    block = constraints(findings)
+    if block:
+        findings["暂停条件"] = block
+    findings["解读"] = explain(findings)
     result["方向"] = [result[k] for k in direction]
     result["判断"] = reason
     return result

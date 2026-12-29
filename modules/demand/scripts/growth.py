@@ -2,6 +2,7 @@
 """Finite-horizon, age-specific customer cohorts. One payment per person and period."""
 import math
 from decimal import Decimal as D
+from fractions import Fraction
 from itertools import accumulate
 
 if __package__:
@@ -64,6 +65,9 @@ def prepare(data):
     settings = {k: num(data[k], k) for k in ("期初首购人数", "可开发新客", "每期折现率%", "增量垫资上限")}
     settings["期初在途推荐"] = num(data.get("期初在途推荐", 0), "期初在途推荐")
     settings["每期常规机会"] = [num(v, "机会") for v in flows]
+    # One exact discount schedule for every plan and scenario, including period zero.
+    factor = 100 / (100 + Fraction(settings["每期折现率%"]))
+    settings["折现因子"] = tuple(factor**t for t in range(len(flows) + 1))
     raw = data["方案"]
     core.fields(raw, PLANS)
     plans = {k: parameters(raw[k], len(flows)) for k in PLANS}
@@ -119,8 +123,10 @@ def simulate(settings, initial, start, changed, referral, learning):
         invited = min(referred, capacity-old-new)
         served = old + new + invited
         pool -= new + invited
-        cash = (served * (p["单次贡献"] + saving)
-                - invited*p["推荐每客成本"] - p["每期固定支出"])
+        # Cohorts use Decimal. From cash flows onward keep exact fractions, so
+        # separately discounted plans cannot break a tie by a rounding residue.
+        cash = (Fraction(served) * (Fraction(p["单次贡献"]) + Fraction(saving))
+                - Fraction(invited) * Fraction(p["推荐每客成本"]) - Fraction(p["每期固定支出"]))
         trace.append({"复购": old, "常规新客": new, "推荐新客": invited, "付费": served,
                       "剩余新客池": pool, "未接需求": repeat+direct+referred-served,
                       "每单节省": saving, "首轮复购提升百分点": lift, "经营现金流": cash})
@@ -128,9 +134,8 @@ def simulate(settings, initial, start, changed, referral, learning):
         pending = served*p["每百客净推荐"]/100 if referral else ZERO
         if learn:
             experience = experience * (1-learn["每期遗忘%"]/100) + served
-    cashflows = [-initial["启动投入"]] + [s["经营现金流"] for s in trace]
-    discount = 1 + settings["每期折现率%"]/100
-    values = list(accumulate(c / (discount**t) for t, c in enumerate(cashflows)))
+    cashflows = [-Fraction(initial["启动投入"])] + [s["经营现金流"] for s in trace]
+    values = list(accumulate(c * w for c, w in zip(cashflows, settings["折现因子"])))
     return values, cashflows, trace
 
 
@@ -158,7 +163,7 @@ def compare(settings, plans, case, details):
     for k, (values, flows, trace) in full.items():
         cumulative[k] = values
         running = list(accumulate(a-b for a, b in zip(flows, full["现状"][1])))
-        funding = max(ZERO, -min(running))
+        funding = max(0, -min(running))
         last_negative = max((t for t, balance in enumerate(running) if balance < 0), default=-1)
         payback = last_negative+1 if last_negative+1 < len(running) else None
         stats[k] = (both[k], funding)
@@ -176,24 +181,55 @@ def compare(settings, plans, case, details):
                           for t, s in enumerate(trace, 1)]
         summary[k] = row
     first = {k: (plans if start > 1 else changed)[k]["首购率%"] for k in PLANS}
+    extra = interaction(both)
     return {
         "调整起始期": start,
         "第1期输入首购率交互百分点": show(interaction(first)),
-        "全期净现值交互": show(interaction(both)),
-        "反馈对交互的增量": show(interaction(both)-interaction(neither)),
+        "全期净现值交互": show(extra),
+        "净现值交互方向": "正" if extra > 0 else "负" if extra < 0 else "零",
+        "反馈对交互的增量": show(extra-interaction(neither)),
         "方案": summary,
     }, stats, cumulative
 
 
 def compare_feasible(cumulative, feasible):
     alternatives = [k for k in feasible if k != "AB"]
+    best = max((cumulative[k][-1] for k in alternatives), default=None)
+    winners = [k for k in alternatives if cumulative[k][-1] == best]
     if "AB" not in feasible or not alternatives:
-        return {"组合相对最佳可行替代": None, "组合持续领先起始期": None}
+        return {"最佳可行替代": winners, "组合相对最佳可行替代": None, "组合持续领先起始期": None,
+                "组合表现": "组合未通过" if "AB" not in feasible else "无可行替代"}
     gaps = [value - max(cumulative[k][t] for k in alternatives)
             for t, value in enumerate(cumulative["AB"])]
     last_behind = max((t for t, v in enumerate(gaps) if v <= 0), default=-1)
-    return {"组合相对最佳可行替代": show(gaps[-1]),
+    return {"最佳可行替代": winners, "组合相对最佳可行替代": show(gaps[-1]),
+            "组合表现": "领先" if gaps[-1] > 0 else "落后" if gaps[-1] < 0 else "持平",
             "组合持续领先起始期": last_behind+1 if last_behind+1 < len(gaps) else None}
+
+
+def combination_summary(reports, feasible):
+    total = len(reports)
+    scope = "仅测基准，未做压力测试。" if total == 1 else f"共推演 {total} 个情景。"
+    missing = [k for k in PLANS if k not in feasible]
+    if missing:
+        value = "、".join(missing) + " 未通过全部约束和垫资核验，四案交互仅供试算。"
+    elif total == 1:
+        relation = {"正": "高于", "零": "等于", "负": "低于"}[reports["基准"]["净现值交互方向"]]
+        value = f"组合净增值{relation}两项单做的净增值之和。"
+    else:
+        positive = sum(r["净现值交互方向"] == "正" for r in reports.values())
+        value = f"其中 {positive} 个情景下，组合净增值超过两项单做的净增值之和。"
+    if "AB" not in feasible:
+        choice = "组合暂不列入投入候选。"
+    elif len(feasible) == 1:
+        choice = "没有可行替代，无法判断组合是否更优。"
+    elif total == 1:
+        relation = {"领先": "高于", "持平": "等于", "落后": "低于"}[reports["基准"]["组合表现"]]
+        choice = f"组合净现值{relation}最佳可行替代。"
+    else:
+        ahead = sum(r["组合表现"] == "领先" for r in reports.values())
+        choice = f"组合在 {ahead} 个情景中严格领先最佳可行替代。"
+    return scope + value + choice
 
 
 def analyze(data):
@@ -220,8 +256,8 @@ def analyze(data):
                 decision = "条件候选"
         evaluations[k] = {"最低相对净现值": show(floor), "最高增量垫资": show(funding), "判断": decision}
     candidates.sort(key=lambda item: -item[0])
-    for name in reports:
-        reports[name].update(compare_feasible(paths[name], feasible))
+    for name, report in reports.items():
+        report.update(compare_feasible(paths[name], feasible))
     if not feasible:
         note = "暂无通过约束和资金检查的方案。"
     elif "现状" not in feasible:
@@ -230,7 +266,9 @@ def analyze(data):
         note = "无候选时维持现状。"
     return {
         "口径": data["口径"], "需求A": data["需求A"], "需求B": data["需求B"],
-        "说明": "情景推演，非因果或置信下界。按已列情景中最低相对净现值降序，平手并列。" + note,
+        "说明": "情景推演，非因果或置信下界。按已列情景中最低相对净现值降序，平手并列。"
+                "金额显示两位小数，交互方向、领先与并列按未舍入值判断。" + note,
+        "组合结论": combination_summary(reports, feasible),
         "约束与垫资均通过": feasible,
         "条件候选": [k for _, k in candidates], "筛选": evaluations, "情景": reports,
     }

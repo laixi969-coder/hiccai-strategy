@@ -249,13 +249,15 @@ def need(c, d):
     letter = "A" if pair["A"] == a else "B"
     other = "B" if letter == "A" else "A"
     effect = pair["差异百分点"][f"有{letter}加{other}"]
-    threshold = study.get("阈值", {}).get("最小有用差异百分点")
+    findings = pair["组合判断"]
     result = {
         "基础": a,
         "目标": b,
         "完整层序": study["自下而上"],
         "固定基础后增选": effect,
         "原判": pair["判断"],
+        "入围形态": pair["入围形态"],
+        "组合判断": findings,
     }
     if pair["方向"] == [a, b]:
         verdict = decision("通过", f"所测组合支持先守住{a}，再改善{b}。")
@@ -265,12 +267,14 @@ def need(c, d):
         pair["设计"] == "随机"
         and pair["入围形态"] == letter + "单项门槛"
         and pair["绕行检查"] == "未发现"
-        and threshold is not None
-        and effect["范围"][0] > threshold
+        and findings["方向核验"][f"有{letter}加{other}"] == "支持"
     ):
         verdict = decision("限定", f"层序未定。只在已满足“{a}”的条件下验证“{b}”。")
     else:
         verdict = decision("缺证", pair["判断"])
+    # Optional precommitted conditions only narrow adoption. They never establish a direction.
+    if "暂停条件" in findings and verdict["状态"] != "冲突":
+        verdict = findings["暂停条件"]
     return {**verdict, **result}
 
 

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${项目} · 定位行动卡</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#123e36;--em:#166453;--mute:#506960;--rule:#d2ddd7;--rust:#9a421b;--gold:#ffd284}
+body{margin:0;background:#e7eeea;color:var(--ink);font:15px/1.6 "Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+main{width:min(936px,100%);margin:24px auto;padding:26px 44px;background:#fffefa;border-top:6px solid var(--ink);box-shadow:0 10px 26px #24463615}
+header,footer,.line,.ticket{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:13px;border-bottom:1px solid var(--rule);font-size:14px}
+header b{font-size:20px;letter-spacing:-.6px}header b i{color:#db7031;margin:0 5px}
+header b:before{content:"";display:inline-block;background:var(--em);height:16px;width:18px;margin-right:8px;clip-path:polygon(0 62%,100% 0,64% 100%,51% 47%)}
+header strong,.hold strong,.line i,h2 i{color:var(--rust)}header span{margin-right:auto;letter-spacing:.12em}
+h1,h2,h3,p{margin:0}h1{font-size:31px;letter-spacing:-.03em;margin-top:13px}h2{font-size:18px;margin-bottom:6px}i{font-style:normal}h2 i{font-size:13px;margin-right:10px}p,small,footer{color:var(--mute)}p b{color:var(--ink)}
+.verdict{margin:14px 0 18px;padding:13px 18px;background:#e7f2eb;border-left:3px solid var(--em)}
+.verdict.hold{background:#fff0d7;border-color:#d87737}.verdict strong{font-size:19px}.verdict p{font-size:14px}
+.layout{display:grid;grid-template-columns:1.12fr 1fr;gap:24px;align-items:start}
+section{margin-top:17px;padding-top:14px;border-top:1px solid var(--rule)}
+.line{gap:6px;font-size:13px;font-weight:600}.line i{color:var(--gold)}
+form{margin:0}.sample{padding:17px 20px;background:var(--ink);color:#fffefa;border-radius:9px;margin-top:8px;position:relative}
+.switch{display:inline-flex;padding:3px;background:#e5eee8;border-radius:6px;gap:4px}
+label{cursor:pointer;position:relative}input{position:absolute;opacity:0;height:1px;width:1px}
+label span{display:block;padding:5px 14px;color:var(--ink);border-radius:4px;font-size:13px}
+input:checked+span{color:white;background:var(--em)}input:focus-visible+span{outline:3px solid #e99b52;outline-offset:1px}
+.sample h3{margin:14px 0 10px;font-size:23px;line-height:1.35;letter-spacing:-.02em;min-height:2.7em}
+.old{display:none}form:has(input[value=old]:checked) .old{display:block}form:has(input[value=old]:checked) .new{display:none}
+.sample small{display:block;color:#e0ece6;font-size:13px;margin-top:8px}
+.ticket{border-top:1px dashed #93b3a4;padding-top:11px;gap:7px;font-size:14px}.ticket b{color:var(--gold)}
+.notes p{font-size:14px}.notes p+p{margin-top:9px}.quote{font-size:17px!important;line-height:1.5}
+.notes b,.actions b{display:block;color:var(--em);font-size:13px;letter-spacing:.05em}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:18px}.actions p{border-left:3px solid #aecabc;padding-left:12px;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;line-height:1.5}td,th{padding:6px 5px;border-bottom:1px solid var(--rule)}
+td:first-child,th:first-child{text-align:left}th{font-size:13px;color:var(--mute);font-weight:500}td:last-child{font-weight:600}
+small{display:block;font-size:13px;margin-top:6px}.action{margin:16px 0 9px;background:#edf3ea;padding:13px 16px;font-size:14px}
+.action b{color:var(--em);margin-right:10px}details{padding:11px 0;border-bottom:1px solid var(--rule);font-size:13px}summary{cursor:pointer;font-weight:600;color:var(--em);font-size:14px}details p{padding:3px 0}
+footer{font-size:12px;margin-top:12px}.print-only{display:none}
+@media(max-width:720px){main{margin:0 auto;padding:16px}header{gap:6px 10px}header b{font-size:17px}header span{order:3;width:100%;font-size:12px}h1{font-size:25px}.layout,.actions{grid-template-columns:1fr;gap:13px}.sample{padding:14px}.sample h3{font-size:21px;min-height:0}td,th{font-size:12px;padding:7px 2px}th:nth-child(3){width:23%}th:first-child{width:21%}.action b{display:block}.switch{display:flex}.switch label{flex:1;text-align:center}}
+@page{size:A4;margin:10mm 12mm}
+@media print{
+body{background:white;font-size:13px;line-height:1.45;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{width:100%;margin:0;padding:8px 4px;box-shadow:none}
+header{padding-bottom:9px}h1{margin-top:10px;font-size:26px}h2{font-size:16px}
+.switch,details,form .sample h3{display:none!important}.print-only{display:block;font-size:13px}
+.sample{margin:0;padding:14px 16px}.sample strong{display:block;font-size:20px;line-height:1.35;margin:10px 0 12px}.sample small,.ticket,.line{font-size:12px}
+.layout{grid-template-columns:1.1fr 1fr;gap:18px}.actions{grid-template-columns:1fr 1fr}
+.notes p,.actions p,.action,.verdict p,th,td{font-size:13px}.notes p+p{margin-top:6px}.quote{font-size:15px!important}
+section{margin-top:13px;padding-top:10px}.action,.verdict{padding:10px 14px;margin:12px 0}.verdict strong{font-size:17px}
+td,th{padding:4px}small{font-size:12px}footer{font-size:11px;margin-top:10px}
+}
+</style></head>
+<body><main>
+<header><b>hiccai<i>/</i>expression</b><span>定位行动卡</span><strong>${标记}</strong></header>
+<h1>${概念}</h1><p><b>${项目}　</b>${场景}</p>
+<div class="verdict ${风险}"><strong>${判断}</strong><p>${理由}</p></div>
+<div class="layout">
+<div>
+<h2><i>01</i>顾客在决定前看见什么？</h2>
+<form>
+<div class="switch" role="radiogroup" aria-label="比较两版主句">
+<label><input type="radio" name="copy" value="old"><span>原说法</span></label>
+<label><input type="radio" name="copy" value="new" checked><span>新说法</span></label>
+</div>
+<div class="sample">
+<div class="line"><span>${渠道}</span><i>${状态}</i></div>
+<h3 class="old">${原说法}</h3><h3 class="new">${新说法}</h3>
+<div class="print-only">原说法　${原说法}<strong>新说法　${新说法}</strong></div>
+<div class="ticket"><span>${凭证}</span><b>${按钮} ›</b></div>
+<small>${限制}</small>
+</div>
+</form>
+<small>两版共用同一凭证与限制，仅预览主句差别。原说法按同一版面重排。</small>
+</div>
+<div class="notes">
+<h2><i>02</i>顾客为什么改选？</h2>
+<p class="quote"><b>预期复述 · 待验证</b>${预期复述}</p>
+<p><b>原方案</b>${原方案}</p>
+<p><b>取舍</b>${取舍}</p>
+<p><b>最怕的误解</b>${误读}</p>
+</div></div>
+<section>
+<h2><i>03</i>为了兑现这句话，谁要改什么？</h2>
+<div class="actions"><p><b>产品交付</b>${产品}</p><p><b>渠道展示</b>${展示}</p></div>
+<small>必须保住　${门槛}</small>
+</section>
+<section><h2><i>04</i>听懂之后，真的多选了吗？</h2>${指标}</section>
+<div class="action"><b>下一次验证</b>${下一步}</div>
+<details><summary>展开核对记录与试验分母</summary>${依据明细}</details>
+<footer>${依据}</footer>
+</main></body></html>

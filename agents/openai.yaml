@@ -1,0 +1,4 @@
+interface:
+  display_name: "hiccai-strategy · 商业战略决策"
+  short_description: "单独分析需求、优势、竞争或定位表达，也能串联四项给出产品与投入决策"
+  default_prompt: "请用 $hiccai-strategy 根据我提供的业务材料判断先做什么、凭什么、怎么验证。按问题选择所需分析，已有结论直接复核，证据不足处标明待核。"

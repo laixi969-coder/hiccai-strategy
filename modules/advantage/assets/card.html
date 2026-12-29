@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>$project · 尖刀优势决策卡</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#173d37;--forest:#105747;--muted:#526b62;--rule:#d1ddd5;--paper:#fffef9;--warm:#a74417;--gold:#ffd484;--pale:#e7f3ed}
+body{background:#e9eee9;color:var(--ink);font:15px/1.65 "Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+main{margin:26px auto;width:min(936px,100%);padding:26px 46px;background:var(--paper);box-shadow:0 9px 32px #0b47371c;border-top:6px solid var(--ink)}
+header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+header{padding-bottom:17px;border-bottom:1px solid var(--rule);font-size:14px}
+header b{font-size:21px;letter-spacing:-.6px}header b i{color:#d76d22;font-style:normal;margin:0 5px}header b:before{content:'';display:inline-block;background:var(--forest);height:16px;width:18px;margin-right:8px;clip-path:polygon(0 62%,100% 0,64% 100%,51% 47%)}
+header strong{color:var(--warm);font-size:14px}header strong:before{content:'●';font-size:10px;margin-right:6px}
+header span{margin-right:auto;letter-spacing:.1em}h1,h2,h3,p{margin:0}h1{margin:20px 0 4px;font-size:34px;line-height:1.25;letter-spacing:-.04em}
+p,small,footer{color:var(--muted)}small{display:block;line-height:1.55;font-size:13px;margin-top:3px}
+.verdict{background:var(--ink);border-radius:9px;margin:18px 0 24px;padding:20px 27px;isolation:isolate;position:relative;overflow:hidden}
+.verdict:after{content:'';position:absolute;right:-45px;top:-80px;width:276px;height:276px;background:repeating-radial-gradient(circle,transparent 0 18px,#ffefac20 18px 19px);z-index:-1}
+.verdict strong{display:block;color:var(--gold);font-size:25px;line-height:1.4;margin-bottom:5px}
+.verdict p{color:#fffefa;max-width:91%}
+h2{font-size:19px;letter-spacing:-.015em;margin-bottom:6px}h2 i{color:var(--warm);font-size:14px;font-style:normal;margin-right:11px;letter-spacing:.05em}
+section+section{margin-top:18px;padding-top:16px;border-top:1px solid var(--rule)}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;line-height:1.55}
+td,th{padding:9px 8px;border-bottom:1px solid var(--rule)}
+td:first-child,th:first-child{text-align:left}th{font-size:13px;color:var(--muted);font-weight:500}
+th:first-child{width:27%}td:first-child,td:last-child{font-weight:600}
+.leads th:first-child{width:18%}.leads td,.leads th{text-align:left}.leads td:last-child{font-weight:400}
+tr.selected{background:var(--pale)}tr.selected td:last-child{color:var(--forest)}
+.story{display:grid;grid-template-columns:1fr 1fr;gap:17px}
+.story div:only-child{grid-column:1/-1}
+.story div{border-left:3px solid #bccebf;padding:0 13px}
+.story .selected{border-color:var(--forest)}
+h3{font-size:16px;margin:0 0 4px}
+.story p{font-size:14px}strong{color:var(--ink)}
+.action{background:#fff0d4;padding:14px 19px;margin-top:20px;border-left:3px solid #dc832b;font-size:14px}
+.action b{color:#993d14;margin-right:14px}details{border-block:1px solid var(--rule);padding:11px 0;margin-top:17px}
+summary{cursor:pointer;font-weight:600;color:var(--forest)}details h3{margin-top:15px}details p{font-size:13px}details td,details th{font-size:13px;padding:5px 4px}details td:last-child{font-weight:400}
+.source{font-size:12px;margin-top:13px}footer{margin-top:14px;gap:6px;font-size:12px}
+@media(max-width:670px){
+main{margin:0 auto;padding:17px 15px}header{gap:5px 12px}header b{font-size:17px}header span{order:3;width:100%;font-size:12px}
+h1{font-size:28px}.verdict{padding:16px}.verdict strong{font-size:21px}.verdict p{max-width:none}
+.story{grid-template-columns:1fr}td,th,details td,details th{padding:8px 2px;font-size:12px}th:first-child{width:24%}.compare th:last-child{width:22%}.compare td{font-size:12px}.compare td:first-child{padding-left:3px}
+h2{font-size:17px}.compare th:nth-child(4){width:19%}.action{padding:12px}.action b{display:block}.source{font-size:13px}
+}
+@page{size:A4;margin:12mm}
+@media print{
+body{background:white;font-size:13px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+main{box-shadow:none;width:100%;padding:12px 5px;margin:0}header{padding-bottom:10px}
+h1{font-size:28px;margin-top:13px}.verdict{margin:13px 0 15px;padding:16px 19px}.verdict strong{font-size:22px}
+h2{font-size:17px}h3{font-size:14px}.story p,td,th{font-size:13px}section+section{margin-top:12px;padding-top:11px}
+td,th{padding:6px}.action{margin-top:14px}.source{font-size:11px}footer{border-top:1px solid var(--rule);padding-top:9px}
+details:not([open]){display:none}details[open]{break-before:page}table,.story>div{break-inside:avoid}
+}
+</style></head>
+<body><main>
+<header><b>hiccai<i>/</i>advantage</b><span>尖刀优势决策卡</span><strong>$kind</strong></header>
+<h1>$project</h1><p>$scope</p>
+<div class="verdict"><strong>$headline</strong><p>$reason</p></div>
+<section><h2><i>01</i>哪些条件必须先满足？</h2><p>$guard</p></section>
+<section><h2><i>02</i>$question</h2>
+<table class="$mode"><thead>$columns</thead><tbody>$rows</tbody></table>
+<small>$caption</small></section>
+<section><h2><i>03</i>$story_title</h2><div class="story">$stories</div></section>
+<div class="action"><b>下一次验证</b>$next_step</div>
+<details><summary>$audit_title</summary>$audit</details>
+<p class="source"><strong>数据口径　</strong>$source</p>
+<footer><span>限本次场景与观察期限。候选通过不代表可以扩投。</span><span>hiccai-demand　→　hiccai-advantage</span></footer>
+</main></body></html>
